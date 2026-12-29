@@ -1,20 +1,33 @@
 from openai import OpenAI
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
+
 
 client = OpenAI(
-    base_url="http://127.0.0.1:11434/v1", #v1 is openAI compatible RESTAPI
-    api_key="dummy_key"
+    base_url=os.getenv("BASE_URL"), 
+    api_key=os.getenv("API_KEY")
 )
 
-response = client.chat.completions.create(
-    model="qwen3:4b",
-    messages = [
-        {
-            "role":"user",
-            "content": "hello LLM!"
-        }
-    ]
-)
 
-print(response.choices[0].message.content)
+while True :
+
+    user_input = input("\nPRASHANT: ")
+
+    if user_input.lower() in ["exit","quit", "bye", "goodbye"]:
+        break
+
+    response = client.chat.completions.create(
+        model=os.getenv("MODEL"),
+        messages = [
+            {
+                "role":"user",
+                "content": user_input
+            }
+        ]
+    )
+
+    print("Assistant" +response.choices[0].message.content)
 
 
