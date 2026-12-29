@@ -12,6 +12,11 @@ client = OpenAI(
 
 messages = []
 
+messages.append({
+    "role" : "system",
+    "content": "You are a Software Developer trying to help other developer keep your responses short (not exceeding 100 words), and act humbly"
+})
+
 while True :
 
     user_input = input("\nPRASHANT: ")
@@ -37,7 +42,7 @@ while True :
         "role":"Assistant",
         "content": response.choices[0].message.content
     })
-    
+
     print("Assistant" +response.choices[0].message.content)
 
 
