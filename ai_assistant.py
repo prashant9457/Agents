@@ -1,6 +1,7 @@
 from openai import OpenAI
 from dotenv import load_dotenv
 from tools import TOOLS, FUNCTION_NAME_TO_FUNTION_MAP
+from Utilities.utilities import log
 import json
 import os
 
@@ -25,7 +26,7 @@ messages.append({
 #chat loop start
 while True : 
 
-    user_input = input("\nPRASHANT: ")
+    user_input = input("\n👦 PRASHANT: ")
 
     if user_input.lower() in ["exit","quit", "bye", "goodbye"]:
         break
@@ -50,6 +51,7 @@ while True :
         if not msg.tool_calls: 
             break
 
+        log(f"Step {step+1}: Model requested: {len(msg.tool_calls)} tool calls")
         messages.append(msg)
 
         #call each tool and append the response to messages
@@ -57,12 +59,14 @@ while True :
             function_name = tool_call.function.name
             try:
                 function_args = json.loads(tool_call.function.arguments or "{}")
+                log(f" 🔧 Calling tool: {function_name} with args: {function_args}")
                 function_to_call = FUNCTION_NAME_TO_FUNTION_MAP[function_name]
                 function_response = function_to_call(**function_args) # ** -> dictionary to arguments for the func
             except Exception as e:
                 result = f"Error while running {function_name} : {e}"
 
-            messages.append({
+            log(f"    ⤷ {function_response}")
+            messages.append({ 
                 "role": "tool",
                 "tool_id": tool_call.id,
                 "content": str(function_response)
@@ -74,7 +78,7 @@ while True :
             "role": "assistant",
             "content": fallback
         })
-        print("Assistant: " + fallback)
+        print("🤖 Assistant: " + fallback)
         continue
 
     messages.append({
@@ -82,6 +86,6 @@ while True :
         "content": msg.content
     })
 
-    print("Assistant: " + msg.content)
+    print("🤖 Assistant: " + (msg.content or "") )
 
 

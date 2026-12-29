@@ -7,6 +7,7 @@ def get_current_time():
 def get_city_weather(city):
     url = f"https://wttr.in/{city}?format=3"
     response = requests.get(url, timeout=10)
+    response.raise_for_status() #This will raise HTTPError if something goes wrong
     return response.text
 
 def get_user_city():
@@ -37,7 +38,8 @@ TOOLS = [
                         "desciption": "city to get the weather for"
                     }
                 },
-            }
+            },
+            "required": ["city"],
         }
     },
     {
