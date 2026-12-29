@@ -45,13 +45,14 @@ while True :
     #chained tool calling
     for step in range(MAX_STEPS):
 
-        response = client.chat.completions.create(
+        stream = client.chat.completions.create(
             model=os.getenv("MODEL"),
             messages = messages,
             tools=TOOLS,
+            stream=True,
         )
         
-        msg = response.choices[0].message 
+        msg = stream.choices[0].delta.content 
 
         if not msg.tool_calls: 
             break
