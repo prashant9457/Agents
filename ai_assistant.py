@@ -1,9 +1,14 @@
+# standard library imports
+import os
+
+# third party imports
 from openai import OpenAI
 from dotenv import load_dotenv
-from tools import TOOLS, FUNCTION_NAME_TO_FUNTION_MAP
+
+# local modules
+from tools import TOOLS, run_tool
 from Utilities.utilities import log
-import json
-import os
+
 
 load_dotenv()
 
@@ -56,20 +61,11 @@ while True :
 
         #call each tool and append the response to messages
         for tool_call in msg.tool_calls: 
-            function_name = tool_call.function.name
-            try:
-                function_args = json.loads(tool_call.function.arguments or "{}")
-                log(f" 🔧 Calling tool: {function_name} with args: {function_args}")
-                function_to_call = FUNCTION_NAME_TO_FUNTION_MAP[function_name]
-                function_response = function_to_call(**function_args) # ** -> dictionary to arguments for the func
-            except Exception as e:
-                result = f"Error while running {function_name} : {e}"
-
-            log(f"    ⤷ {function_response}")
+            result = run_tool(tool_call)
             messages.append({ 
                 "role": "tool",
                 "tool_id": tool_call.id,
-                "content": str(function_response)
+                "content": str(result)
             })
     else:
         # Ran out of steps: The model never gave the final answer

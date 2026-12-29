@@ -1,5 +1,20 @@
 from datetime import datetime
+import json
 import requests
+from Utilities.utilities import log
+
+def run_tool(tool_call):
+    function_name = tool_call.function.name
+    try:
+        function_args = json.loads(tool_call.function.arguments or "{}")
+        log(f" 🔧 Calling tool: {function_name} with args: {function_args}")
+        function_to_call = FUNCTION_NAME_TO_FUNTION_MAP[function_name]
+        function_response = function_to_call(**function_args) # ** -> dictionary to arguments for the func
+    except Exception as e:
+        result = f"Error while running {function_name} : {e}"
+
+    log(f"    ⤷ {function_response}")
+    return str(function_response)
 
 def get_current_time():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
