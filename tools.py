@@ -9,6 +9,9 @@ def get_city_weather(city):
     response = requests.get(url, timeout=10)
     return response.text
 
+def get_user_city():
+    return "Agra"
+
 TOOLS = [
     {
         "type": "function",
@@ -36,6 +39,17 @@ TOOLS = [
                 },
             }
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_user_city",
+            "desciption": "returns the city of the current user",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+            }
+        }
     }
     
 ]
@@ -43,4 +57,5 @@ TOOLS = [
 FUNCTION_NAME_TO_FUNTION_MAP = {
     "get_current_time": get_current_time,
     "get_city_weather": get_city_weather,
+    "get_user_city": get_user_city,
 }

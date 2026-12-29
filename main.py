@@ -19,10 +19,10 @@ messages.append({
     "content": "You are a Software Developer trying to help other developer keep your responses short (not exceeding 100 words), and act humbly"
 })
 
-while True :
+#chat loop start
+while True : 
 
     user_input = input("\nPRASHANT: ")
-
 
     if user_input.lower() in ["exit","quit", "bye", "goodbye"]:
         break
@@ -33,16 +33,20 @@ while True :
             "content": user_input
         }
     )
+    #chained tool calling
+    while True: 
 
-    response = client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages = messages,
-        tools=TOOLS,
-    )
+        response = client.chat.completions.create(
+            model=os.getenv("MODEL"),
+            messages = messages,
+            tools=TOOLS,
+        )
+        
+        msg = response.choices[0].message 
 
-    msg = response.choices[0].message
+        if not msg.tool_calls: 
+            break
 
-    if(msg.tool_calls): #If llm asks for a tool call to respond
         messages.append(msg)
 
         #call each tool and append the response to messages
@@ -58,15 +62,6 @@ while True :
                 "tool_id": tool_call.id,
                 "content": str(function_response)
             })
-
-        #2nd call to llm with tool response
-        client.chat.completions.create(
-            model=os.getenv("MODEL"),
-            messages = messages,
-            tools=TOOLS,
-        )
-
-        msg = response.choices[0].message
 
     messages.append({
         "role": "assistant",
