@@ -1,5 +1,7 @@
 from openai import OpenAI
 from dotenv import load_dotenv
+from tools import TOOLS, FUNCTION_NAME_TO_FUNTION_MAP
+import json
 import os
 
 load_dotenv()
@@ -34,15 +36,42 @@ while True :
 
     response = client.chat.completions.create(
         model=os.getenv("MODEL"),
-        messages = messages
+        messages = messages,
+        tools=TOOLS,
     )
 
+    msg = response.choices[0].message
+
+    if(msg.tool_calls): #If llm asks for a tool call to respond
+        messages.append(msg)
+
+        #call each tool and append the response to messages
+        for tool_call in msg.tool_calls: 
+            function_name = tool_call.function.name
+            function_args = json.loads(tool_call.function.arguments or "{}")
+
+            function_to_call = FUNCTION_NAME_TO_FUNTION_MAP[function_name]
+            function_response = function_to_call(**function_args) # ** -> dictionary to arguments for the func
+
+            messages.append({
+                "role": "tool",
+                "tool_id": tool_call.id,
+                "content": str(function_response)
+            })
+
+        #2nd call to llm with tool response
+        client.chat.completions.create(
+            model=os.getenv("MODEL"),
+            messages = messages,
+            tools=TOOLS,
+        )
+
+        msg = response.choices[0].message
 
     messages.append({
-        "role":"Assistant",
-        "content": response.choices[0].message.content
+        "role": "assistant",
+        "content": msg.content
     })
-
-    print("Assistant" +response.choices[0].message.content)
+    print("Assistant: " + msg.content)
 
 
