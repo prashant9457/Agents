@@ -1,37 +1,46 @@
 import os
+from types import SimpleNamespace
+
+# Third-party imports
 from openai import OpenAI
 from dotenv import load_dotenv
-from tools import TOOLS, run_tool
+
+# Local modules
+from tools import TOOLS
 
 load_dotenv()
 
 client = OpenAI(
     base_url=os.getenv("BASE_URL"),
-    api_key=os.getenv("API_KEY")
+    api_key=os.getenv("API_KEY"),
 )
 
 stream = client.chat.completions.create(
     model=os.getenv("MODEL"),
-    messages=[
-        {
-            "role": "system",
-            "content": "You are a helpful assistant. Respond in not more than 100 words do not print number of words"
-        },
-        {
-            "role": "user",
-            "content": "Hello, tell me the weather of Agra?"
-        }
-    ],
+    messages=[{"role": "user", "content": "What is the weather in Pune ?"}],
+    tools=TOOLS,
     stream=True,
-    tools=TOOLS
 )
 
-full_response = ""
+calls = {}   # index -> tool call being built
 
 for chunk in stream:
-    if not chunk.choices:
+    if not chunk.choices:  # some servers send chunks with no choices
         continue
-
     delta = chunk.choices[0].delta
-    if delta.tool_calls:
-        print(delta.tool_calls, end="" , flush=True)
+
+    for tc in (delta.tool_calls or []):
+        obj = calls.setdefault(
+            tc.index,
+            SimpleNamespace(id=None, function=SimpleNamespace(name="", arguments="")),
+        )
+        if tc.id:
+            obj.id = tc.id
+        if tc.function and tc.function.name:
+            obj.function.name += tc.function.name
+        if tc.function and tc.function.arguments:
+            obj.function.arguments += tc.function.arguments
+
+calls_list = []
+for key in sorted(calls):
+    calls_list.append(calls[key])
