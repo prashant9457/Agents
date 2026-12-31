@@ -14,11 +14,10 @@ For example, asking `What is the weather in Pune?` can make the model request `g
 
 ## Setup and run
 
-1. Install the project requirements and the two packages currently imported by the code but missing from `requirements.txt`:
+1. Install the project requirements:
 
    ```bash
    python -m pip install -r requirements.txt
-   python -m pip install python-dotenv numpy
    ```
 
 2. Make sure Ollama is running and the `qwen3:4b` model is available to it.
