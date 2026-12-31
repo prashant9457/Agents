@@ -2,6 +2,7 @@ from datetime import datetime
 import json
 import requests
 from Utilities.utilities import log
+from rag import search_documents
 
 def run_tool(tool_call):
     function_name = tool_call.function.name
@@ -11,7 +12,7 @@ def run_tool(tool_call):
         function_to_call = FUNCTION_NAME_TO_FUNTION_MAP[function_name]
         function_response = function_to_call(**function_args) # ** -> dictionary to arguments for the func
     except Exception as e:
-        result = f"Error while running {function_name} : {e}"
+        function_response = f"Error while running {function_name} : {e}"
 
     log(f"    ⤷ {function_response}")
     return str(function_response)
@@ -27,6 +28,23 @@ def get_city_weather(city):
 
 def get_user_city():
     return "Agra"
+
+def search_knowledge_base(query):
+    result = search_documents(query, top_k=3)
+    log(f"    ⤷ knowledgeBase Search {query}")
+    for r in result:
+        log(f"    ⤷ {r['score']:.2f} : {r['source'][:100]}...")
+
+    blocks = []
+
+    for r in result:
+        sourcefile = r['source']
+        chunk_text = r['text']
+        header = f"[{sourcefile}]"
+        block = f"{header}\n{chunk_text}"
+        blocks.append(block)
+              
+    return "\n\n".join(blocks)
 
 TOOLS = [
     {
@@ -67,12 +85,30 @@ TOOLS = [
                 "properties": {},
             }
         }
-    }
-    
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_knowledge_base",
+            "desciption": "Searches the Zorvex Technologies comapny knowledge base: leave, medical, HR, hiring, tech, incidents, reports and travel policies. Use it for any question about company policies, procedures, or information. Returns the most relevant documents from the knowledge base.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The user's question, rewritten as a short, self-contained search query."
+                    }
+                },
+            },
+            "required": ["query"],
+        }
+    }  
 ]
+
 
 FUNCTION_NAME_TO_FUNTION_MAP = {
     "get_current_time": get_current_time,
     "get_city_weather": get_city_weather,
     "get_user_city": get_user_city,
+    "search_knowledge_base": search_knowledge_base
 }

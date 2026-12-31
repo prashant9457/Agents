@@ -1,47 +1,82 @@
-# Let's build agents
+# Let's Build Agents
 
-## What this project does
+This project contains a streaming command-line AI assistant with tool calling, along with separate experiments for semantic search over a small document collection.
 
-This is a small Python command-line AI agent. You type a question in the terminal, and the agent asks the `qwen3:4b` model to answer it. The model runs through Ollama. The project uses the OpenAI Python package as its client to send chat-completion requests to Ollama's OpenAI-compatible API; it does not need to send those requests to OpenAI's hosted service.
+## How the assistant works
 
-The agent can also use Python tools defined in `tools.py`:
+- The chat model is `qwen3:4b`, served by Ollama.
+- `ai_assistant.py` uses the OpenAI Python package to call Ollama through its OpenAI-compatible API. The `BASE_URL` setting points the client at the model server; the package name does not mean chat requests have to go to OpenAI's hosted service.
+- The assistant streams its answer to the terminal. When the model requests a tool, Python runs it, sends the result back to the model, and continues the conversation.
+- The available tools are in `tools.py`: get the current time, look up a city's weather through wttr.in, and return the configured user city (`Agra`).
+- `MAX_STEPS` in `ai_assistant.py` limits each user question to five model rounds by default.
 
-- get the current date and time
-- look up weather for a city
-- return the configured user city (`Agra`)
+For example, asking `What is the weather in Pune?` can make the model request `get_city_weather` with `Pune`, run the Python function, and then stream a reply based on the tool result.
 
-When Qwen decides a tool is needed, it asks for that tool by name and supplies its arguments. `main.py` runs the matching Python function, sends the result back to the model, and lets the model produce a final reply. `MAX_STEPS` limits how many model rounds this process can use for one question.
+## Setup and run
+
+1. Install the project requirements and the two packages currently imported by the code but missing from `requirements.txt`:
+
+   ```bash
+   python -m pip install -r requirements.txt
+   python -m pip install python-dotenv numpy
+   ```
+
+2. Make sure Ollama is running and the `qwen3:4b` model is available to it.
+
+3. Create a local `.env` file in the project root. This file is ignored by Git. Set the variables used by the scripts:
+
+   | Variable | Used for |
+   | --- | --- |
+   | `BASE_URL` | Base URL of the OpenAI-compatible model API. |
+   | `API_KEY` | API key or required placeholder for that API. Keep any real key in `.env`. |
+   | `MODEL` | Chat model name; this project uses `qwen3:4b`. |
+   | `EMBEDDING_MODEL` | A model available through the same API that supports embeddings. |
+   | `KB_FOLDER` | Folder containing the `.txt` knowledge-base files, currently `knowledge_base`. |
+   | `VECTOR_STORE_FILE` | JSON file used by the chunk-search experiment, currently `knowledge_base/vector_store.json`. |
+   | `DEBUG` | Set to a non-empty value to print tool-call and step logs. |
+
+4. Start the assistant from the project root:
+
+   ```bash
+   python ai_assistant.py
+   ```
+
+   Type a question at the prompt. Enter `exit`, `quit`, `bye`, or `goodbye` to stop.
+
+## Document search experiments
+
+The files `doc_search.py` and `Code_Snippets/chunk_search.py` explore semantic search using embeddings and cosine similarity. They are standalone scripts and are **not wired into the command-line assistant as tools yet**.
+
+- `doc_search.py` embeds each `.txt` file in `knowledge_base` as a whole and prints the top three matches for a sample question.
+- `Code_Snippets/chunk_search.py` splits documents at blank lines, embeds each chunk, and searches for a sample question. It saves the chunks and vectors in `knowledge_base/vector_store.json`, then reuses that file on later runs.
+- The other files in `Code_Snippets` are small experiments for streamed responses, streamed tool calls, embeddings, and similarity calculations.
+
+Run the chunk-search experiment from the project root with:
+
+```bash
+python Code_Snippets/chunk_search.py
+```
+
+The sample knowledge base contains fictional company material about HR, leave, hiring, medical policy, travel expenses, technical practices, and an incident review.
 
 ## `MAX_STEPS`
 
-`MAX_STEPS` is the per-question limit on how many times the program asks the model for a response. Each iteration of the tool-calling loop is one model round. The model may need one round to request a tool and another to read its result and write an answer. Multiple tool calls can happen in the same round.
+`MAX_STEPS` is the maximum number of model requests for one user question. A plain answer may use one round. A tool-based answer often uses one round to request a tool and another to read its result and respond. A single round can request more than one tool.
 
-The current setting is in `main.py`:
+Change the constant near the top of `ai_assistant.py` to adjust the limit:
 
 ```python
 MAX_STEPS = 5
 ```
 
-Change the number there to adjust the limit. It is currently a Python constant, so setting a `MAX_STEPS` environment variable will not change it.
-
-### Examples
-
-- **Simple question:** "Explain what a Python list is." The model can answer directly, using 1 step.
-- **One tool call:** "What time is it?" The model requests the time tool, then usually needs another step to turn the tool result into a reply. A limit of 2 is enough for this typical flow.
-- **More involved request:** "Check the weather in Agra and summarize it." The model may need tool-call and follow-up rounds. A limit of 5 gives it more room.
-
-For example, to keep each question to at most 3 model requests, set:
-
-```python
-MAX_STEPS = 3
-```
-
-A larger value allows more tool-calling rounds, but can use more API requests. A smaller value stops sooner. If the model requests a tool on the final allowed round, the program runs the tool but does not get another model round to use its result; it prints `Sorry, I could not finish this within the step limit`.
+For example, `MAX_STEPS = 3` allows at most three model rounds per question. A larger value allows longer tool-call chains and can use more time and tokens. If a tool is requested on the last allowed round, the tool runs, but the model gets no further round to use its result; the program prints `Sorry, I could not finish this within the step limit`.
 
 ## Current limitations
 
-- Each model round in a tool-calling loop adds response time and uses tokens.
-- Chained tool calls can continue indefinitely if there is no step limit. This project currently caps the loop with `MAX_STEPS`.
-- Smaller models may struggle with multi-step planning and can call tools in the wrong order.
-- LLM responses are non-deterministic, so the same request may behave differently between runs, which makes bugs harder to reproduce and debug.
-- Prompt injection in user input or tool results may influence the model to make unintended tool calls or produce unsafe responses.
+- Every model round adds latency and token use. Tool calls can add further rounds.
+- The step cap prevents an unbounded tool-call loop, but complex requests can still hit the cap before the model gives its final response.
+- The small model may struggle with multi-step planning and call tools in the wrong order.
+- Model output is non-deterministic, which can make failures difficult to reproduce and debug.
+- Prompt injection in user input, and in retrieved content if document search is connected later, could influence model behavior. The project does not yet add dedicated prompt-injection defenses.
+- The document search uses simple blank-line chunking and cosine similarity. The saved vector store is reused whenever it exists, so edits to knowledge-base files are not automatically reflected in that cached store.
+- Tool error handling and conversation-history handling are still basic; in particular, the assistant's final streamed answer is printed but is not appended to the message history for later turns.
