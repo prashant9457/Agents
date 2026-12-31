@@ -1,3 +1,4 @@
+import json
 import os
 import numpy as np
 from openai import OpenAI
@@ -12,6 +13,7 @@ client = OpenAI(
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL")
 KB_FOLDER = os.getenv("KB_FOLDER")
+VECTOR_STORE_FILE = os.getenv("VECTOR_STORE_FILE")
 
 #add embedding in the chunks
 def add_embeddings(chunks):
@@ -90,7 +92,7 @@ def chunk_document(document):
             chunk_id += 1
     return chunks
 
-def create_chunks():
+def create_chunks():  
     documents = load_documents(KB_FOLDER)
     chunks = []
 
@@ -98,8 +100,25 @@ def create_chunks():
         chunks.extend(chunk_document(document))
     return chunks
 
-chunks = create_chunks()
-chunks = add_embeddings(chunks)
+def save_vector_store(chunks):
+    with open(VECTOR_STORE_FILE, "w", encoding="utf-8") as f:
+        json.dump(chunks, f, indent=4)
+
+def load_vector_store():
+    with open(VECTOR_STORE_FILE, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+#Let's start testing
+chunks = []
+
+if os.path.exists(VECTOR_STORE_FILE):
+    chunks = load_vector_store()
+    print(f"Loaded {len(chunks)} chunks from the vector store file {VECTOR_STORE_FILE}")
+else :
+    chunks = create_chunks()
+    chunks = add_embeddings(chunks)
+    save_vector_store(chunks)
+    print(f"Created and embedded {len(chunks)} chunks and saved to the vector store file {VECTOR_STORE_FILE}")
 
 print(f"we have embedded {len(chunks)} chunks")
 
